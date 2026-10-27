@@ -27,9 +27,11 @@ class Settings(BaseSettings):
     hf_token: Optional[str] = None
 
     # Database
-    db_url: str = "postgresql://postgres:aegisquery@localhost:5432/aegisquery"
-    db_readonly_url: str = "postgresql://aegis_readonly:aegis_readonly@localhost:5432/aegisquery"
-    sqlite_fallback_url: str = "sqlite:///./data/aegisquery_fallback.db"
+    db_url: str = "postgresql+psycopg2://postgres:aegisquery@localhost:5432/aegisquery"
+    db_readonly_url: str = (
+        "postgresql+psycopg2://aegis_readonly:aegis_readonly@localhost:5432/aegisquery"
+    )
+    sqlite_fallback_url: str = "sqlite:///./data/aegisquery.db"
 
     # Embeddings & Vector
     embed_model: str = "sentence-transformers/all-MiniLM-L6-v2"

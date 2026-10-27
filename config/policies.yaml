@@ -1,0 +1,64 @@
+# AegisQuery Role-Based Access Control and Governance Policies
+
+roles:
+  employee:
+    description: "General enterprise staff member"
+    tables:
+      - employees_public
+      - hardware_inventory
+    collections:
+      - public_wiki
+      - hr_handbook
+    denied_columns:
+      - salary
+      - bonus
+      - dob
+      - ssn_or_national_id
+      - phone
+      - personal_email
+
+  hr:
+    description: "Human Resources personnel and managers"
+    tables:
+      - employees_public
+      - employees_private
+      - leave_records
+    collections:
+      - public_wiki
+      - hr_handbook
+      - hr_confidential
+    denied_columns:
+      - ssn_or_national_id
+
+  engineer:
+    description: "Software and systems engineering staff"
+    tables:
+      - hardware_inventory
+      - projects
+    collections:
+      - public_wiki
+      - engineering_docs
+    denied_columns: []
+
+  finance:
+    description: "Financial analysts and auditors"
+    tables:
+      - transactions
+      - payroll_summary
+    collections:
+      - public_wiki
+      - compliance
+    denied_columns: []
+
+  admin:
+    description: "Platform security administrators"
+    tables:
+      - all
+    collections:
+      - all
+    denied_columns:
+      - ssn_or_national_id
+
+masking:
+  default: mask_all_pii
+  hr: allow_names_mask_ids
