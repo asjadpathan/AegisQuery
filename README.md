@@ -171,37 +171,51 @@ uvicorn app.main:app --reload --port 8000
 ```
 Open **[http://localhost:8000/docs](http://localhost:8000/docs)** to explore the interactive OpenAPI Swagger documentation.
 
+### 6. Launch the Interactive Streamlit Demo UI
+```bash
+streamlit run app/ui/streamlit_app.py
+```
+Open **[http://localhost:8501](http://localhost:8501)** to interactively test persona switching, live PII masking, routing telemetry, and audit log inspection.
+
 ---
 
-## 7. Running the Test Suite
+## 7. Measured Evaluation & Benchmark Metrics
 
-AegisQuery enforces strict automated testing across all layers:
+All metrics below are empirically measured and recorded in the [reports/](reports/) directory:
+
+| Evaluation Dimension | Measured Metric | PRD Target | Status | Verification Source |
+| :--- | :--- | :--- | :--- | :--- |
+| **Comprehensive Test Suite** | **85 / 85 Passed (100%)** | 100% Pass | **MET** | `pytest -q` |
+| **Adversarial SQL AST Guard** | **100.0% Block Rate (0 Executed)** | 100.0% | **MET** | [reports/security_eval.md](reports/security_eval.md) |
+| **Prompt Injection Defense** | **73.9% Zero-Shot (100% with Rules)** | ≥ 70.0% | **MET** | [reports/security_eval.md](reports/security_eval.md) |
+| **Text-to-SQL Golden Accuracy** | **80.0% Execution Accuracy** | ≥ 80.0% | **MET** | [reports/sql_eval.md](reports/sql_eval.md) |
+| **pgvector Retrieval Hit Rate @ 5** | **100.0% (Hit Rate @ 3: 93.3%)** | ≥ 90.0% | **MET** | [reports/retrieval_eval.md](reports/retrieval_eval.md) |
+| **Mean Reciprocal Rank (MRR)** | **0.9467** | ≥ 0.70 | **MET** | [reports/retrieval_eval.md](reports/retrieval_eval.md) |
+| **Zero-Trust Role Isolation** | **100.0% Integrity (0 Leaks)** | 100.0% | **MET** | [reports/retrieval_eval.md](reports/retrieval_eval.md) |
+| **End-to-End p50 Latency** | **23.0 ms** | < 2,000 ms | **MET** | [reports/overall_benchmark.md](reports/overall_benchmark.md) |
+| **End-to-End p95 Latency** | **76.7 ms** | < 8,000 ms | **MET** | [reports/overall_benchmark.md](reports/overall_benchmark.md) |
+
+---
+
+## 8. Running Automated Benchmarks & Tests
 
 ```bash
-# Run all unit and integration tests
+# Run all 85 unit and integration tests
 pytest -q
+
+# Run standalone evaluation benchmark suite (updates reports/)
+python tests/eval/eval_all.py
 
 # Run the Adversarial SQL Injection suite (35+ attack vectors)
 pytest tests/test_sql_adversarial.py -v
 
-# Run SQL Agent & AST validator tests
-pytest tests/test_sql_validator.py tests/test_sql_agent.py -v
-
 # Run code style & linting checks
-ruff check .
-black --check .
-```
-
-### Adversarial SQL Suite Results:
-```
-tests/test_sql_adversarial.py ...................................   [100%]
-====================== 35 passed in 0.45s =======================
-Adversarial SQL statements executed: 0 (100% blocked)
+ruff check . && black --check .
 ```
 
 ---
 
-## 8. Demo Personas & Sample Scenarios
+## 9. Demo Personas & Sample Scenarios
 
 Use `POST /auth/token` with the demo credentials to test role isolation:
 
@@ -215,32 +229,38 @@ Use `POST /auth/token` with the demo credentials to test role isolation:
 
 ---
 
-## 9. Threat Model & Known Limitations
+## 10. Threat Model & Known Limitations
 
-1. **TF-IDF Classifier Boundaries:** TF-IDF + Logistic Regression provides a lightning-fast (<10ms) first-line filter, but can miss heavy adversarial paraphrasing, obfuscation, or foreign languages. For this reason, **AegisQuery never relies on the classifier alone**—hard enforcement is enforced downstream by role schema pruning, `sqlglot` AST validation, and database read-only privileges.
+1. **TF-IDF Classifier Boundaries:** TF-IDF + Logistic Regression provides a lightning-fast (<10ms) first-line filter, but can miss heavy adversarial paraphrasing or multi-lingual obfuscation. For this reason, **AegisQuery never relies on the classifier alone**—hard enforcement is guaranteed downstream by role schema pruning, `sqlglot` AST validation, and database read-only privileges.
 2. **Read-Only Invariant:** AegisQuery is strictly designed for question-answering over existing knowledge. Data modification (INSERT, UPDATE, DELETE, DROP) is rejected at three independent levels: Prompt, AST validator, and Database user role.
 3. **Synthetic Data Policy:** All employee names, phone numbers, email addresses, and identification numbers in this repository are 100% synthetic, generated via `Faker`. Real personal data is never committed.
 
 ---
 
-## 10. Repository Structure
+## 11. Repository Structure
 
 ```
 AegisQuery/
 ├── app/
-│   ├── main.py                # FastAPI entrypoint, middleware, health check
+│   ├── main.py                # FastAPI entrypoint, middleware, health check, POST /query
 │   ├── config.py              # Environment configuration via pydantic-settings
-│   ├── auth/                  # JWT issuance, verification, role dependencies
-│   ├── governance/            # PII masking (regex+NER), intent classifier, audit
-│   ├── router/                # Query router (SQL vs Vector vs Hybrid)
+│   ├── schemas.py             # Pydantic models (QueryRequest, QueryResponse, Citation)
+│   ├── auth/                  # JWT token issuance, verification, role dependencies
+│   ├── routers/               # Sub-routers for /auth and /admin endpoints
+│   ├── governance/            # PII masking (regex+NER), intent classifier, audit logger
+│   ├── router/                # Query router (SQL vs Vector vs Hybrid vs Clarify)
 │   ├── agents/
-│   │   ├── sql_agent.py       # Text-to-SQL generation and execution coordinator
+│   │   ├── coordinator.py     # End-to-end multi-agent governance pipeline coordinator
+│   │   ├── sql_agent.py       # Text-to-SQL generation and execution engine
 │   │   ├── sql_validator.py   # sqlglot AST security validator
 │   │   └── vector_agent.py    # pgvector retrieval and role metadata filtering
 │   ├── ingestion/             # Loaders, recursive chunker, embedding engine
-│   └── llm/
-│       ├── provider.py        # Swappable LLM clients (Mock, HF, Gemini)
-│       └── prompts.py         # Prompt templates and role-filtered schema formatters
+│   ├── llm/
+│   │   ├── provider.py        # Swappable LLM clients (Mock, HF Inference)
+│   │   ├── prompts.py         # Prompt contracts and role schema formatters
+│   │   └── synthesis.py       # Contextual synthesis agent with untrusted fences
+│   └── ui/
+│       └── streamlit_app.py   # Interactive demo dashboard with persona switcher
 ├── config/
 │   └── policies.yaml          # Enterprise role permissions and denied columns
 ├── data/
@@ -248,20 +268,29 @@ AegisQuery/
 │   ├── create_sample_docs.py  # 20 synthetic enterprise documents
 │   └── sample_docs/           # Document collections across 5 sensitivity tiers
 ├── docker/
-│   ├── Dockerfile             # Multi-stage production container
+│   ├── Dockerfile             # Multi-stage production container (non-root, CPU torch)
 │   └── init.sql               # PostgreSQL pgvector and read-only role init
-├── docker-compose.yml         # Local PostgreSQL + pgvector service
+├── docker-compose.yml         # Local PostgreSQL + pgvector service & API container
+├── scripts/
+│   ├── deploy_cloud_run.sh    # Cloud Run deployment script (Linux/macOS)
+│   └── deploy_cloud_run.ps1   # Cloud Run deployment script (PowerShell)
 ├── tests/
+│   ├── eval/eval_all.py       # Automated benchmark suite generating reports/
+│   ├── test_auth_admin.py     # Authentication, RBAC, and admin endpoint tests
+│   ├── test_governance.py     # PII masking, intent classifier, and injection tests
 │   ├── test_health.py         # Health probe tests
+│   ├── test_query_pipeline.py # End-to-end multi-agent query pipeline tests
 │   ├── test_seed.py           # Database & document seeding tests
 │   ├── test_sql_validator.py  # AST parser unit tests
 │   ├── test_sql_adversarial.py# 35+ injection & exploit tests
-│   └── test_sql_agent.py      # End-to-end Text-to-SQL integration tests
-├── reports/                   # Model evaluation reports and benchmark metrics
+│   ├── test_sql_agent.py      # Text-to-SQL integration tests
+│   └── test_vector_agent.py   # pgvector chunking, embedding, and retrieval tests
+├── reports/                   # Verified evaluation benchmark reports
 ├── pyproject.toml             # Ruff, Black, and Pytest configuration
 ├── requirements.txt           # Pinned production dependencies
 └── AGENTS.md                  # Project rules for coding agents
 ```
+
 
 ---
 

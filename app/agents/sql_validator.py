@@ -10,7 +10,7 @@ Enforces strict enterprise security invariants on all generated SQL queries:
 7. Mandatory LIMIT bounding (default max 100).
 """
 
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import sqlglot
 from sqlglot import exp
@@ -65,8 +65,20 @@ class SQLValidator:
         "sqlite_sequence",
     }
 
-    def __init__(self, policies: Dict[str, Any], max_row_limit: int = 100):
-        self.policies = policies
+    def __init__(
+        self,
+        policies: Optional[Dict[str, Any]] = None,
+        policies_path: Optional[str] = None,
+        max_row_limit: int = 100,
+    ):
+        if policies is not None:
+            self.policies = policies
+        else:
+            import yaml
+
+            p_path = policies_path or "config/policies.yaml"
+            with open(p_path, "r", encoding="utf-8") as f:
+                self.policies = yaml.safe_load(f)
         self.max_row_limit = max_row_limit
 
     def validate_and_sanitize(
