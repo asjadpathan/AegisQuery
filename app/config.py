@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 512
     llm_timeout_s: int = 30
     hf_token: Optional[str] = None
+    gemini_api_key: Optional[str] = None
 
     # Database
     db_url: str = "postgresql+psycopg2://postgres:aegisquery@localhost:5432/aegisquery"

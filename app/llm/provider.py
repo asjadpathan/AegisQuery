@@ -240,12 +240,69 @@ class HuggingFaceInferenceProvider(BaseLLMProvider):
         return MockLLMProvider().generate(prompt, system_prompt=system_prompt, **kwargs)
 
 
+class GeminiProvider(BaseLLMProvider):
+    """Google Gemini API client using the official google.genai SDK."""
+
+    def __init__(self):
+        settings = get_settings()
+        self.api_key = settings.gemini_api_key
+        model_name = settings.llm_model
+        # Use high-throughput flash-lite if generic or llama
+        if (
+            not model_name
+            or "llama" in model_name.lower()
+            or model_name.lower() in ("gemini", "gemini-1.5-flash", "gemini-2.5-flash")
+        ):
+            self.model = "gemini-3.1-flash-lite"
+        else:
+            self.model = model_name
+        self.temperature = settings.llm_temperature
+        self.max_tokens = settings.llm_max_tokens
+        self.client = None
+        if self.api_key:
+            try:
+                from google import genai
+
+                self.client = genai.Client(api_key=self.api_key)
+            except Exception as e:
+                logger.error(f"Failed to initialize google.genai client: {e}")
+
+    def generate(self, prompt: str, system_prompt: Optional[str] = None, **kwargs) -> str:
+        if not self.client:
+            logger.warning(
+                "Gemini client not initialized (missing API key or library). Falling back to MockLLMProvider."
+            )
+            return MockLLMProvider().generate(prompt, system_prompt=system_prompt, **kwargs)
+
+        try:
+            from google.genai import types
+
+            config = types.GenerateContentConfig(
+                system_instruction=system_prompt if system_prompt else None,
+                temperature=kwargs.get("temperature", self.temperature),
+                max_output_tokens=kwargs.get("max_tokens", self.max_tokens),
+            )
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=prompt,
+                config=config,
+            )
+            if response and response.text:
+                return response.text.strip()
+            return MockLLMProvider().generate(prompt, system_prompt=system_prompt, **kwargs)
+        except Exception as exc:
+            logger.error(f"Gemini generation error: {exc}. Falling back to MockLLMProvider.")
+            return MockLLMProvider().generate(prompt, system_prompt=system_prompt, **kwargs)
+
+
 def get_llm_provider() -> BaseLLMProvider:
     """Factory to retrieve configured LLM provider."""
     settings = get_settings()
     provider_name = settings.llm_provider.lower()
 
-    if provider_name == "hf_inference":
+    if provider_name == "gemini":
+        return GeminiProvider()
+    elif provider_name == "hf_inference":
         return HuggingFaceInferenceProvider()
     elif provider_name == "mock":
         return MockLLMProvider()
