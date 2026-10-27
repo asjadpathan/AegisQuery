@@ -66,7 +66,9 @@ def health_check() -> Dict[str, Any]:
                 has_vector = conn.execute(
                     text("SELECT 1 FROM pg_extension WHERE extname = 'vector'")
                 ).scalar()
-                db_status = "connected (pgvector active)" if has_vector else "connected (no pgvector)"
+                db_status = (
+                    "connected (pgvector active)" if has_vector else "connected (no pgvector)"
+                )
     except Exception as exc:
         db_status = "disconnected"
         db_error = str(exc)
