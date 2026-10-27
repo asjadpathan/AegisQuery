@@ -287,8 +287,7 @@ AegisQuery/
 │   └── test_vector_agent.py   # pgvector chunking, embedding, and retrieval tests
 ├── reports/                   # Verified evaluation benchmark reports
 ├── pyproject.toml             # Ruff, Black, and Pytest configuration
-├── requirements.txt           # Pinned production dependencies
-└── AGENTS.md                  # Project rules for coding agents
+└── requirements.txt           # Pinned production dependencies
 ```
 
 
