@@ -43,6 +43,7 @@ COPY --from=builder /install /usr/local
 COPY app/ app/
 COPY config/ config/
 COPY data/ data/
+COPY models/ models/
 COPY pyproject.toml .
 
 # Create writable directory for local data caching if fallback is engaged

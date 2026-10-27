@@ -4,7 +4,7 @@ services:
     container_name: aegisquery-postgres
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      - "5433:5432"
     environment:
       POSTGRES_DB: aegisquery
       POSTGRES_USER: postgres
@@ -30,15 +30,33 @@ services:
       - APP_ENV=prod
       - DB_URL=postgresql+psycopg2://postgres:aegisquery@postgres:5432/aegisquery
       - DB_READONLY_URL=postgresql+psycopg2://aegis_readonly:aegis_readonly@postgres:5432/aegisquery
-      - LLM_PROVIDER=mock
-      - JWT_SECRET=aegisquery_super_secret_jwt_key_2026_demo
-      - JWT_EXPIRE_MINUTES=60
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+      - LLM_MODEL=${LLM_MODEL:-gemini-3.1-flash-lite}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - HF_TOKEN=${HF_TOKEN}
+      - JWT_SECRET=${JWT_SECRET:-aegisquery_super_secret_jwt_key_2026_demo}
+      - JWT_EXPIRE_MINUTES=${JWT_EXPIRE_MINUTES:-60}
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
       - ./data:/app/data
       - ./reports:/app/reports
+
+  ui:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: aegisquery-ui
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      - AEGISQUERY_API_URL=http://api:8000
+    depends_on:
+      api:
+        condition: service_started
+    command: ["streamlit", "run", "app/ui/streamlit_app.py", "--server.port=8501", "--server.address=0.0.0.0"]
 
 volumes:
   pgdata:
