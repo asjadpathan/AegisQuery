@@ -197,3 +197,5 @@ class SQLAgent:
             execution_time_ms=exec_time,
             reason_code="ALLOWED",
         )
+
+    query = execute_query

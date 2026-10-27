@@ -44,10 +44,10 @@ Your task is to analyze the user question and determine the best execution route
 - 'clarify': completely ambiguous, underspecified questions.
 
 Return a valid JSON object with keys:
-{
+{{
   "route": "sql" | "vector" | "hybrid" | "clarify",
   "reason": "Brief one-sentence explanation"
-}
+}}
 
 User Role: {role}
 Available Tables: {tables}

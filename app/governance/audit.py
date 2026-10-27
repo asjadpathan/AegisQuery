@@ -46,17 +46,19 @@ class AuditLogger:
         self,
         user_id: str,
         role: str,
-        prompt: str,
-        label: str,
-        score: float,
-        decision: str,
-        route: str,
-        resources: List[str],
-        latency_ms: float,
+        prompt: Optional[str] = None,
+        label: str = "safe",
+        score: float = 0.0,
+        decision: str = "ALLOWED",
+        route: str = "sql",
+        resources: Optional[List[str]] = None,
+        latency_ms: float = 0.0,
+        masked_prompt: Optional[str] = None,
     ) -> int:
         """Sanitize prompt and record immutable audit trail."""
+        raw_text = masked_prompt if masked_prompt is not None else (prompt or "")
         # MANDATORY: Mask PII before any persistence or logging
-        sanitized_prompt = mask_prompt(prompt, role=role)
+        sanitized_prompt = mask_prompt(raw_text, role=role)
 
         res_str = ",".join(resources) if isinstance(resources, list) else str(resources)
         now_dt = datetime.utcnow()
@@ -106,6 +108,8 @@ class AuditLogger:
             logger.error(f"Failed to write audit record to database: {exc}")
 
         return record_id
+
+    log = log_request
 
 
 _GLOBAL_AUDIT_LOGGER = None

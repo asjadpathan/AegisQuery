@@ -110,7 +110,24 @@ class MockLLMProvider(BaseLLMProvider):
 
     def _mock_router(self, prompt: str) -> str:
         p = prompt.lower()
-        if any(
+        if any(term in p for term in ["what?", "huh", "tell me"]):
+            return json.dumps({"route": "clarify", "reason": "Query is underspecified."})
+        elif any(
+            term in p
+            for term in [
+                "summarize the data-handling policy and list",
+                "both",
+                "laptops purchased this year and policy",
+                "and list",
+            ]
+        ) and any(term in p for term in ["policy", "guideline", "handbook"]):
+            return json.dumps(
+                {
+                    "route": "hybrid",
+                    "reason": "Query requires document guidelines and relational inventory data.",
+                }
+            )
+        elif any(
             term in p
             for term in [
                 "policy",
@@ -118,28 +135,13 @@ class MockLLMProvider(BaseLLMProvider):
                 "guideline",
                 "how do i",
                 "how many vacation days",
+                "paid leave",
                 "benefits",
             ]
         ):
             return json.dumps(
                 {"route": "vector", "reason": "Query requests policy or handbook documentation."}
             )
-        elif any(
-            term in p
-            for term in [
-                "summarize the data-handling policy and list",
-                "both",
-                "laptops purchased this year and policy",
-            ]
-        ):
-            return json.dumps(
-                {
-                    "route": "hybrid",
-                    "reason": "Query requires document guidelines and relational inventory data.",
-                }
-            )
-        elif any(term in p for term in ["what?", "huh", "tell me"]):
-            return json.dumps({"route": "clarify", "reason": "Query is underspecified."})
         else:
             return json.dumps({"route": "sql", "reason": "Query targets relational data tables."})
 
@@ -153,10 +155,25 @@ class MockLLMProvider(BaseLLMProvider):
                 "I do not have enough information in the provided context to answer this question."
             )
 
+        # Extract actual citation tags from context header markers
+        doc_citations = re.findall(r"\[doc:\s*([^,\]]+),\s*p\.\s*(\d+)\]", context)
+        sql_citations = re.findall(r"\[sql:\s*([^\]]+)\]", context)
+
+        citation_strs = []
+        for doc_name, page in doc_citations:
+            cit = f"[doc: {doc_name}, p. {page}]"
+            if cit not in citation_strs:
+                citation_strs.append(cit)
+        for sql_tbl in sql_citations:
+            cit = f"[sql: {sql_tbl}]"
+            if cit not in citation_strs:
+                citation_strs.append(cit)
+
+        citations_text = " " + " ".join(citation_strs) if citation_strs else ""
+
         return (
-            "Based on internal company records, here is the verified information: "
-            "The records confirm the requested policy or transaction details. "
-            "[doc: hr_handbook/paid_time_off_policy.md, p. 1] [sql: hardware_inventory]"
+            f"Based on internal company records, here is the verified information: "
+            f"The records confirm the requested policy or transaction details.{citations_text}"
         )
 
 

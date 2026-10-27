@@ -3,13 +3,15 @@
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Header, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine, text
 
+from app.agents.coordinator import get_coordinator
 from app.config import get_settings
+from app.schemas import QueryRequest, QueryResponse
 
 settings = get_settings()
 
@@ -48,6 +50,27 @@ async def request_context_middleware(request: Request, call_next):
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Process-Time-Ms"] = str(latency_ms)
     return response
+
+
+@app.post("/query", response_model=QueryResponse, tags=["Query Pipeline"])
+def execute_query(
+    request: QueryRequest,
+    req: Request,
+    x_user_role: Optional[str] = Header(None, alias="X-User-Role"),
+    x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
+) -> QueryResponse:
+    """Execute end-to-end multi-agent governance and query pipeline."""
+    request_id = getattr(req.state, "request_id", str(uuid.uuid4()))
+    role = (x_user_role or "employee").lower().strip()
+    user_id = x_user_id or f"{role}_user"
+
+    coordinator = get_coordinator()
+    return coordinator.process_query(
+        request=request,
+        user_id=user_id,
+        role=role,
+        request_id=request_id,
+    )
 
 
 @app.get("/health", tags=["System"])

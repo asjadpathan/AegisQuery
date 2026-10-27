@@ -253,3 +253,5 @@ class VectorAgent:
             return 0.0
 
         return max(0.0, min(1.0, dot / (norm_a * norm_b)))
+
+    query = search
