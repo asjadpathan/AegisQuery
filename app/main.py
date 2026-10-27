@@ -3,17 +3,24 @@
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
-from fastapi import FastAPI, Header, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 from sqlalchemy import create_engine, text
 
 from app.agents.coordinator import get_coordinator
+from app.auth.jwt import AuthenticatedUser, get_current_user
 from app.config import get_settings
+from app.routers import admin, auth
 from app.schemas import QueryRequest, QueryResponse
 
 settings = get_settings()
+
+limiter = Limiter(key_func=get_remote_address, default_limits=["60/minute"])
 
 app = FastAPI(
     title="AegisQuery API",
@@ -27,6 +34,9 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 # Cross-Origin Resource Sharing
 app.add_middleware(
     CORSMiddleware,
@@ -35,6 +45,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Register Sub-Routers
+app.include_router(auth.router)
+app.include_router(admin.router)
 
 
 @app.middleware("http")
@@ -56,19 +70,18 @@ async def request_context_middleware(request: Request, call_next):
 def execute_query(
     request: QueryRequest,
     req: Request,
-    x_user_role: Optional[str] = Header(None, alias="X-User-Role"),
-    x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
+    current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> QueryResponse:
-    """Execute end-to-end multi-agent governance and query pipeline."""
-    request_id = getattr(req.state, "request_id", str(uuid.uuid4()))
-    role = (x_user_role or "employee").lower().strip()
-    user_id = x_user_id or f"{role}_user"
+    """Execute end-to-end multi-agent governance and query pipeline under authenticated role.
 
+    Rule 7: Role comes strictly from the verified JWT token (or dev header).
+    """
+    request_id = getattr(req.state, "request_id", str(uuid.uuid4()))
     coordinator = get_coordinator()
     return coordinator.process_query(
         request=request,
-        user_id=user_id,
-        role=role,
+        user_id=current_user.user_id,
+        role=current_user.role,
         request_id=request_id,
     )
 
