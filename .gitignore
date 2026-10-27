@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+build/
+dist/
+*.egg-info/
+
+# Secrets & Environment
+.env
+.env.local
+
+# Databases & local data volumes
+*.db
+*.sqlite3
+pgdata/
+data/chroma/
+
+# Machine learning model artifacts
+models/*.joblib
+!models/.gitkeep
+
+# Testing, caching, linting
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+
+# IDE & Editor artifacts
+.idea/
+.vscode/
+*.swp
+
+# Reports & exports
+reports/*.png
