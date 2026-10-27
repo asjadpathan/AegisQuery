@@ -1,0 +1,40 @@
+# Version control
+.git
+.gitignore
+.github
+
+# Python bytecode and virtual environments
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+build/
+dist/
+*.egg-info/
+
+# Local databases and secrets
+.env
+.env.local
+*.db
+*.sqlite3
+pgdata/
+data/chroma/
+
+# Testing and linting artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+tests/
+
+# IDE and Editor files
+.idea/
+.vscode/
+*.swp
+
+# Model and report exports
+reports/*.png
